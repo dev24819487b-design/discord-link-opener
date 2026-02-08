@@ -1,8 +1,15 @@
 # Discord Link Opener
 
-Watches specified Discord channels for links from whitelisted domains and automatically opens them in your browser.
+Watches specified Discord channels for links from whitelisted domains. When someone reacts to a message with the trigger emoji, it opens the links in your browser.
 
-Built for catching presale links the moment they drop.
+Built for catching presale links the moment they drop — with a reaction gate so you control what actually opens.
+
+## How It Works
+
+1. Bot watches your configured channels
+2. When a message contains whitelisted links, it logs them
+3. React with the trigger emoji (default: 🎟️) to open the links
+4. Links open in your default browser
 
 ## Setup
 
@@ -29,8 +36,9 @@ cp config.example.yaml config.yaml
 
 Edit `config.yaml`:
 - Add your bot token
-- Add channel IDs to watch (right-click channel > Copy ID, need Developer Mode enabled)
-- Edit the domain whitelist as needed
+- Add channel IDs to watch (right-click channel > Copy ID)
+- Edit the domain whitelist
+- Set your trigger emoji
 
 ### 4. Install & Run
 
@@ -52,6 +60,9 @@ whitelist:
   - axs.com
   - livenation.com
 
+# React with this emoji to trigger link opening
+trigger_emoji: "🎟️"
+
 # Browser settings
 browser:
   new_window: false  # true = new window, false = new tab
@@ -71,15 +82,19 @@ python link_opener.py -c /path/to/config.yaml
 python link_opener.py -v
 ```
 
-## How It Works
+## Example Flow
 
-1. Bot connects to Discord and watches specified channels
-2. When a message contains URLs, it extracts them
-3. URLs are checked against the domain whitelist
-4. Matching URLs are opened in your default browser
+```
+12:00:01 | INFO    | 📨 PresaleBot posted 2 whitelisted link(s) - react with 🎟️ to open
+12:00:03 | INFO    | 🎯 Shane triggered open for 2 link(s)
+12:00:03 | INFO    | 🔗 Opened: https://www.ticketmaster.com/event/abc123
+12:00:04 | INFO    | 🔗 Opened: https://www.axs.com/events/xyz789
+```
 
 ## Notes
 
-- The bot needs to be in the server and have access to the channels you want to watch
+- The bot needs Message Content Intent enabled
 - Enable Developer Mode in Discord (Settings > Advanced) to copy channel IDs
-- Subdomain matching works automatically (e.g., `ticketmaster.com` matches `www.ticketmaster.com` and `checkout.ticketmaster.com`)
+- Subdomain matching works automatically (e.g., `ticketmaster.com` matches `checkout.ticketmaster.com`)
+- Each message's links only open once (prevents double-opens from multiple reactions)
+- Custom emojis work too — just use the emoji name without colons

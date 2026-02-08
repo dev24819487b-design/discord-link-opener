@@ -19,6 +19,10 @@ whitelist:
   - etix.com
   - eventbrite.com
 
+# Trigger emoji - react with this to open links in a message
+# Can be a unicode emoji or custom emoji name (without colons)
+trigger_emoji: "🎟️"
+
 # Browser settings
 browser:
   # Path to browser executable (optional, uses system default if not set)

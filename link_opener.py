@@ -2,8 +2,8 @@
 """
 Discord Link Opener
 
-Watches specified Discord channels for links from whitelisted domains
-and automatically opens them in your browser.
+Watches specified Discord channels for links from whitelisted domains.
+Opens them in your browser when someone reacts with the trigger emoji.
 """
 
 import re
@@ -92,26 +92,47 @@ def open_link(url: str, config: dict) -> bool:
         return False
 
 
+def emoji_matches(emoji: discord.PartialEmoji | str, trigger: str) -> bool:
+    """Check if a reaction emoji matches the trigger."""
+    # Handle string emoji (unicode)
+    if isinstance(emoji, str):
+        return emoji == trigger
+    
+    # Handle PartialEmoji
+    # Check unicode emoji
+    if emoji.is_unicode_emoji():
+        return str(emoji) == trigger
+    
+    # Check custom emoji by name
+    return emoji.name.lower() == trigger.lower()
+
+
 class LinkOpenerBot(discord.Client):
-    """Discord client that watches for links and opens them."""
+    """Discord client that watches for links and opens them on reaction."""
     
     def __init__(self, config: dict):
-        # We only need to see message content
         intents = discord.Intents.default()
         intents.message_content = True
+        intents.reactions = True
         super().__init__(intents=intents)
         
         self.config = config
         self.watch_channels = set(config.get('watch_channels', []))
         self.whitelist = config.get('whitelist', [])
+        self.trigger_emoji = config.get('trigger_emoji', '🎟️')
         self.delay = config.get('browser', {}).get('delay', 0.5)
+        
+        # Track which messages we've already opened links for (prevent double-opens)
+        self.opened_messages: set[int] = set()
     
     async def on_ready(self):
         logger.info(f"✅ Logged in as {self.user}")
         logger.info(f"👀 Watching {len(self.watch_channels)} channel(s)")
         logger.info(f"📋 Whitelist: {', '.join(self.whitelist)}")
+        logger.info(f"🎯 Trigger emoji: {self.trigger_emoji}")
     
     async def on_message(self, message: discord.Message):
+        """Log when whitelisted links are posted (but don't open yet)."""
         # Ignore own messages
         if message.author == self.user:
             return
@@ -120,19 +141,56 @@ class LinkOpenerBot(discord.Client):
         if message.channel.id not in self.watch_channels:
             return
         
-        # Extract URLs from message
+        # Extract and check for whitelisted URLs
         urls = extract_urls(message.content)
-        if not urls:
+        whitelisted_urls = [u for u in urls if is_whitelisted(u, self.whitelist)]
+        
+        if whitelisted_urls:
+            logger.info(f"📨 {message.author} posted {len(whitelisted_urls)} whitelisted link(s) - react with {self.trigger_emoji} to open")
+    
+    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
+        """Open links when trigger emoji is added to a message."""
+        # Only watch specified channels
+        if payload.channel_id not in self.watch_channels:
             return
         
-        # Filter to whitelisted domains
+        # Check if it's the trigger emoji
+        if not emoji_matches(payload.emoji, self.trigger_emoji):
+            return
+        
+        # Don't re-open links we've already opened
+        if payload.message_id in self.opened_messages:
+            logger.debug(f"Already opened links for message {payload.message_id}")
+            return
+        
+        # Fetch the message to get its content
+        try:
+            channel = self.get_channel(payload.channel_id)
+            if not channel:
+                channel = await self.fetch_channel(payload.channel_id)
+            
+            message = await channel.fetch_message(payload.message_id)
+        except discord.NotFound:
+            logger.warning(f"Message {payload.message_id} not found")
+            return
+        except discord.Forbidden:
+            logger.error(f"No permission to read message {payload.message_id}")
+            return
+        
+        # Extract whitelisted URLs
+        urls = extract_urls(message.content)
         whitelisted_urls = [u for u in urls if is_whitelisted(u, self.whitelist)]
         
         if not whitelisted_urls:
-            logger.debug(f"No whitelisted URLs in message from {message.author}")
+            logger.debug(f"No whitelisted URLs in reacted message")
             return
         
-        logger.info(f"📨 {message.author} posted {len(whitelisted_urls)} whitelisted link(s)")
+        # Mark as opened
+        self.opened_messages.add(payload.message_id)
+        
+        # Get who triggered it
+        user = payload.member or await self.fetch_user(payload.user_id)
+        logger.info(f"🎯 {user} triggered open for {len(whitelisted_urls)} link(s)")
         
         # Open each link
         for url in whitelisted_urls:

@@ -1,0 +1,34 @@
+# Discord Link Opener Configuration
+
+# Your Discord bot token
+discord_token: "YOUR_BOT_TOKEN_HERE"
+
+# Channel IDs to watch (can be multiple)
+watch_channels:
+  - 1234567890123456789
+  # - 9876543210987654321
+
+# Whitelisted domains - only links from these domains will be opened
+whitelist:
+  - ticketmaster.com
+  - axs.com
+  - livenation.com
+  - seatgeek.com
+  - stubhub.com
+  - vividseats.com
+  - etix.com
+  - eventbrite.com
+
+# Browser settings
+browser:
+  # Path to browser executable (optional, uses system default if not set)
+  # executable: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  
+  # Open links in new tab vs new window
+  new_window: false
+  
+  # Delay between opening multiple links (seconds)
+  delay: 0.5
+
+# Logging
+log_level: INFO  # DEBUG, INFO, WARNING, ERROR
